@@ -8,7 +8,11 @@ import {
 } from "@/components/DonsPainel";
 import { getCurrentSession } from "@/lib/db";
 import { DONS, type Dom } from "@/lib/dons";
-import { listConvitesAbertos, listPessoasDons } from "@/lib/dons-db";
+import {
+  linkPublicoDoTeste,
+  listConvitesAbertos,
+  listPessoasDons,
+} from "@/lib/dons-db";
 import { ehMaster } from "@/lib/permissoes";
 import { displayTelefone } from "@/lib/telefone";
 
@@ -39,10 +43,13 @@ export default async function DonsPage({
   if (!ehMaster(session.profile?.papel, session.profile?.is_admin)) redirect("/admin");
 
   const { q = "", dom = "" } = await searchParams;
-  const [pessoas, links] = await Promise.all([
+  // O link público nasce antes da lista, para ela já não o repetir.
+  const publico = await linkPublicoDoTeste();
+  const [pessoas, todosLinks] = await Promise.all([
     listPessoasDons(),
     listConvitesAbertos(),
   ]);
+  const links = todosLinks.filter((l) => l.id !== publico.id);
 
   const domFiltro = DONS.find((d) => d.chave === dom)?.chave as Dom | undefined;
   const nomeDomFiltro = DONS.find((d) => d.chave === domFiltro)?.nome;
@@ -89,46 +96,60 @@ export default async function DonsPage({
         ))}
       </dl>
 
-      <section className="mb-10">
-        <h2 className="mb-3 font-serif text-xl font-semibold text-mesa-800">
-          Gerar link
+      {/* Um link só, que qualquer pessoa com ele responde (issue #291). */}
+      <section className="mb-10 rounded-3xl border border-laranja-200 bg-laranja-50 p-5">
+        <h2 className="mb-1 font-serif text-xl font-semibold text-mesa-800">
+          Link do teste
         </h2>
-        <DonsGerarLink />
+        <p className="mb-4 max-w-2xl text-sm text-mesa-700">
+          Qualquer pessoa com este link responde. Cada uma informa nome e WhatsApp no
+          começo; quem já fez o teste antes cai no próprio histórico.
+        </p>
+        <DonsCompartilhar token={publico.token} nome={null} telefone={null} />
+        <p className="mt-3 text-xs text-mesa-500">
+          {publico.usos} {publico.usos === 1 ? "resposta" : "respostas"} por este link ·{" "}
+          <DonsAlternarLink id={publico.id} ativo={publico.ativo} />
+        </p>
       </section>
 
-      {links.length > 0 && (
-        <section className="mb-10">
-          <h2 className="mb-3 font-serif text-xl font-semibold text-mesa-800">
-            Links de grupo
-          </h2>
-          <ul className="space-y-3">
-            {links.map((l) => (
-              <li
-                key={l.id}
-                className={`rounded-2xl border bg-white p-4 ${l.ativo ? "border-mesa-200" : "border-dashed border-mesa-300 opacity-70"}`}
-              >
-                <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="font-medium text-mesa-900">
-                    {l.titulo || "Link aberto"}
-                    {!l.ativo && (
-                      <span className="ml-2 rounded-full bg-bege-200 px-2 py-0.5 text-[11px] text-mesa-600">
-                        Encerrado
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-xs text-mesa-500">
-                    {l.usos} {l.usos === 1 ? "resposta" : "respostas"} · criado em{" "}
-                    {data(l.criado_em)} · <DonsAlternarLink id={l.id} ativo={l.ativo} />
-                  </p>
-                </div>
-                {l.ativo && (
-                  <DonsCompartilhar token={l.token} nome={null} telefone={null} />
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <section className="mb-10">
+        <h2 className="mb-3 font-serif text-xl font-semibold text-mesa-800">
+          Outros links
+        </h2>
+        <p className="mb-3 text-sm text-mesa-600">
+          Se quiser separar uma turma, crie um link só para ela. Funciona igual ao de
+          cima.
+        </p>
+        <ul className="space-y-3">
+          {links.map((l) => (
+            <li
+              key={l.id}
+              className={`rounded-2xl border bg-white p-4 ${l.ativo ? "border-mesa-200" : "border-dashed border-mesa-300 opacity-70"}`}
+            >
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+                <p className="font-medium text-mesa-900">
+                  {l.titulo || "Link aberto"}
+                  {!l.ativo && (
+                    <span className="ml-2 rounded-full bg-bege-200 px-2 py-0.5 text-[11px] text-mesa-600">
+                      Encerrado
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-mesa-500">
+                  {l.usos} {l.usos === 1 ? "resposta" : "respostas"} · criado em{" "}
+                  {data(l.criado_em)} · <DonsAlternarLink id={l.id} ativo={l.ativo} />
+                </p>
+              </div>
+              {l.ativo && (
+                <DonsCompartilhar token={l.token} nome={null} telefone={null} />
+              )}
+            </li>
+          ))}
+        </ul>
+        <div className={links.length > 0 ? "mt-4" : ""}>
+          <DonsGerarLink />
+        </div>
+      </section>
 
       <section>
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
