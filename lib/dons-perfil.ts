@@ -1,9 +1,9 @@
 // =============================================================
-// EKBALLO ACADEMY · Teste de Dons — parte opcional "seu jeito e seu
+// EKBALLO ACADEMY · Teste de Dons — parte 3 "seu jeito e seu
 // momento" (issue #294)
 //
-// Duas medidas curtas que a pessoa pode responder depois das 160
-// perguntas de dons:
+// Duas medidas curtas que a pessoa responde depois das 160
+// perguntas de dons (obrigatórias desde a issue #296):
 //
 // - TEMPERAMENTO: 32 frases, 8 por temperamento (sanguíneo, colérico,
 //   melancólico, fleumático), metade força e metade fraqueza, para
@@ -169,7 +169,7 @@ export type ResultadoPerfil = {
 
 /**
  * Confere o que veio do navegador: 38 inteiros de 0 a 4, ou nada (a
- * pessoa pulou a parte opcional). Devolve a lista, null se pulou, ou
+ * parte não veio). Devolve a lista, null se não veio, ou
  * "invalido" se veio quebrado.
  */
 export function validarPerfil(entrada: unknown): number[] | null | "invalido" {
