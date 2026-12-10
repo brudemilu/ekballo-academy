@@ -662,6 +662,9 @@ test.describe("teste de dons", () => {
     await expect(
       page.getByRole("heading", { name: "Seus próximos 90 dias" }),
     ).toBeVisible();
+    // Só salvar e guardar; nada de mandar para o WhatsApp (issue #296).
+    await expect(page.getByRole("button", { name: "Salvar em PDF" })).toBeVisible();
+    await expect(page.getByRole("button", { name: /WhatsApp/ })).toHaveCount(0);
     // O quadro do líder nunca aparece para a pessoa.
     await expect(page.getByText("Só para você, líder")).toHaveCount(0);
 

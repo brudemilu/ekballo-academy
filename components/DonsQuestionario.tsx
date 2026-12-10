@@ -15,17 +15,17 @@ import { formatTelefoneBR } from "@/lib/telefone";
 // tem conta: o link (token) é a credencial. 160 perguntas em telas de 10
 // — no celular, uma lista de 160 de uma vez cansa e se perde.
 //
-// Rascunho no localStorage do aparelho: o teste leva uns 20 minutos, e
+// Rascunho no localStorage do aparelho: o teste leva uns 25 minutos, e
 // perder tudo porque a aba recarregou é o jeito mais rápido de a pessoa
 // desistir. Ao enviar, o rascunho é apagado.
 //
-// Depois das 160 vem um convite para a parte opcional (issue #294): 38
+// Depois das 160 vem a parte 3, obrigatória desde a issue #296: 38
 // frases de temperamento e de cansaço. Quem pula envia só as 160. Ao
 // enviar, a pessoa vai para o endereço pessoal do relatório.
 
 const POR_TELA = 10;
 const TELAS = TOTAL_PERGUNTAS / POR_TELA; // 16 telas de dons: 0..15
-const TELA_CONVITE = TELAS; // 16: "quer responder a parte opcional?"
+const TELA_CONVITE = TELAS; // 16: apresenta a parte 3
 const TELAS_PERFIL = Math.ceil(TOTAL_PERFIL / POR_TELA); // 4 telas: 17..20
 
 type Rascunho = {
@@ -57,7 +57,7 @@ function pergunta(i: number): { numero: number; texto: string } {
     : { numero: i - QTD_VIDA + 1, texto: PERGUNTAS_DONS[i - QTD_VIDA] };
 }
 
-/** Frase da parte opcional pelo índice (0–37). */
+/** Frase da parte 3 pelo índice (0–37). */
 function perguntaPerfil(i: number): { numero: number; texto: string } {
   return {
     numero: i + 1,
@@ -86,7 +86,7 @@ export function DonsQuestionario({
     Array(TOTAL_PERGUNTAS).fill(null),
   );
   const [perfil, setPerfil] = useState<(number | null)[]>(vazioPerfil);
-  // -1 = identificação; 0..15 = dons; 16 = convite; 17..20 = parte opcional.
+  // -1 = identificação; 0..15 = dons; 16 = apresentação; 17..20 = parte 3.
   const [tela, setTela] = useState(-1);
   const [faltando, setFaltando] = useState<Set<number>>(new Set());
   const [enviando, setEnviando] = useState(false);
@@ -193,10 +193,10 @@ export function DonsQuestionario({
       irPara(tela + 1);
       return;
     }
-    await enviar(true);
+    await enviar();
   }
 
-  async function enviar(comPerfil: boolean) {
+  async function enviar() {
     setEnviando(true);
     setErro(null);
     try {
@@ -208,7 +208,7 @@ export function DonsQuestionario({
           idade,
           telefone,
           respostas,
-          perfil: comPerfil ? perfil : null,
+          perfil,
         }),
       });
       const dados = (await resp.json().catch(() => ({}))) as {
@@ -248,7 +248,7 @@ export function DonsQuestionario({
     );
   }
 
-  // ---------------- convite para a parte opcional ----------------
+  // ---------------- apresentação da parte 3 ----------------
   if (tela === TELA_CONVITE) {
     return (
       <div ref={topo} className="scroll-mt-4">
@@ -256,39 +256,32 @@ export function DonsQuestionario({
           160 de 160 respondidas
         </p>
         <h1 className="mb-4 font-serif text-3xl font-semibold leading-tight text-mesa-900">
-          Quer conhecer também o seu jeito de ser?
+          Última parte: o seu jeito de ser
         </h1>
         <div className="mb-8 space-y-3 text-justify hyphens-auto leading-relaxed text-mesa-700">
           <p>
-            Falta pouco. Em mais 38 frases curtas, uns 5 minutos, o seu relatório mostra
-            também o seu temperamento (sanguíneo, colérico, melancólico ou fleumático),
-            como ele combina com o seu dom e como você está no momento: servindo
-            descansado ou se cansando.
+            Falta pouco. São mais 38 frases curtas, uns 5 minutos. Com elas, o seu
+            relatório mostra o seu temperamento (sanguíneo, colérico, melancólico ou
+            fleumático), como ele combina com o seu dom e como você está no momento:
+            servindo descansado ou se cansando.
           </p>
-          <p>É opcional. Se preferir, veja o resultado agora.</p>
+          <p>
+            Responda pensando em como você costuma ser no dia a dia, não em como
+            gostaria de ser.
+          </p>
         </div>
         {erro && (
           <p className="mb-4 rounded-xl bg-erro-50 px-4 py-3 text-sm text-erro-600">
             {erro}
           </p>
         )}
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <button
-            type="button"
-            onClick={() => irPara(TELA_CONVITE + 1)}
-            className="rounded-full bg-laranja-500 px-6 py-3 font-semibold text-white shadow-sm hover:bg-laranja-600"
-          >
-            Responder as 38 frases
-          </button>
-          <button
-            type="button"
-            onClick={() => enviar(false)}
-            disabled={enviando}
-            className="rounded-full border border-mesa-300 bg-white px-6 py-3 font-medium text-mesa-800 hover:border-laranja-400 disabled:opacity-60"
-          >
-            {enviando ? "Enviando…" : "Pular e ver meu resultado"}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={() => irPara(TELA_CONVITE + 1)}
+          className="w-full rounded-full bg-laranja-500 px-6 py-3 font-semibold text-white shadow-sm hover:bg-laranja-600 sm:w-auto"
+        >
+          Continuar
+        </button>
         <button
           type="button"
           onClick={() => irPara(TELAS - 1)}
@@ -316,9 +309,10 @@ export function DonsQuestionario({
         </blockquote>
         <div className="mb-8 space-y-3 text-justify hyphens-auto leading-relaxed text-mesa-700">
           <p>
-            São 160 frases em duas partes: 10 sobre a sua vida ministerial e 150 sobre
-            os dons. Leva cerca de 20 minutos. Para cada frase, marque com que
-            frequência ela acontece na sua vida — de “nunca” a “sempre”.
+            São 198 frases em três partes: 10 sobre a sua vida ministerial, 150 sobre os
+            dons e 38 sobre o seu jeito de ser e o seu momento. Leva cerca de 25
+            minutos. Para cada frase, marque com que frequência ela acontece na sua vida
+            — de “nunca” a “sempre”.
           </p>
           <p>
             Responda pelo que você vive hoje, não pelo que gostaria de viver. Não há
@@ -390,7 +384,7 @@ export function DonsQuestionario({
         <div className="mb-1.5 flex items-baseline justify-between text-xs text-mesa-600">
           <span className="font-medium text-mesa-800">
             {naParteOpcional
-              ? "Parte opcional · Seu jeito e seu momento"
+              ? "Parte 3 · Seu jeito e seu momento"
               : parteVida
                 ? "Parte 1 · Vida ministerial"
                 : "Parte 2 · Dons ministeriais"}

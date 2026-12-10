@@ -64,7 +64,7 @@ export type RespostaDons = {
   pontuacao_planilha: Pontuacao | null;
   origem: "link" | "planilha";
   vista_em: string | null;
-  /** Parte opcional (temperamento + cansaço); nulo se a pessoa pulou. */
+  /** Parte 3 (temperamento + cansaço); nulo só em testes anteriores a ela. */
   respostas_perfil: number[] | null;
   resultado_perfil: ResultadoPerfil | null;
   /** Endereço pessoal do relatório: /dons/resultado/<chave>. */
@@ -583,7 +583,7 @@ export type EnvioPublico = {
   idade: unknown;
   telefone: unknown;
   respostas: unknown;
-  /** As 38 da parte opcional, ou nada se a pessoa pulou. */
+  /** As 38 da parte 3 (temperamento e momento). Obrigatórias. */
   perfil?: unknown;
 };
 
@@ -613,9 +613,14 @@ export async function registrarRespostaPublica(
 
   const respostas = validarRespostas(envio.respostas);
   if (!respostas) return { ok: false, status: 400, erro: "Faltam respostas no teste." };
+  // Desde a issue #296 a parte 3 (temperamento e momento) é obrigatória.
   const perfil = validarPerfil(envio.perfil);
-  if (perfil === "invalido")
-    return { ok: false, status: 400, erro: "Faltam respostas na parte opcional." };
+  if (perfil === "invalido" || perfil === null)
+    return {
+      ok: false,
+      status: 400,
+      erro: "Faltam respostas na última parte do teste.",
+    };
 
   const convite = situacao.convite;
   const nomeDigitado =

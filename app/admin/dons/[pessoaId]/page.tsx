@@ -108,7 +108,7 @@ function Respostas160({ r }: { r: RespostaDons }) {
         {r.respostas_perfil && (
           <div>
             <p className="mb-2 font-semibold text-mesa-800">
-              Parte opcional · Temperamento e momento
+              Parte 3 · Temperamento e momento
             </p>
             <ol className="space-y-1">
               {r.respostas_perfil.map((v, i) => {

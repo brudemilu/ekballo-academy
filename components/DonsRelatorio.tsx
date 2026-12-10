@@ -357,8 +357,8 @@ export function DonsRelatorio({
           </h2>
           {!perfil ? (
             <p className="text-sm text-mesa-700">
-              Esta pessoa não respondeu a parte opcional (temperamento e momento). Ela
-              pode refazer o teste pelo link público para completar.
+              Este teste é de antes da parte de temperamento e momento. Para completar,
+              a pessoa pode responder de novo pelo link público.
             </p>
           ) : (
             <div className="space-y-3 text-sm leading-relaxed text-mesa-800">
