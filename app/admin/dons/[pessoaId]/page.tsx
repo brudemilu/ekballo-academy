@@ -6,9 +6,10 @@ import {
   DonsAnotacoes,
   DonsApagarTeste,
   DonsCompartilhar,
+  DonsEnviarRelatorio,
   DonsPessoaAcoes,
 } from "@/components/DonsPainel";
-import { DonsResultado } from "@/components/DonsResultado";
+import { DonsRelatorio } from "@/components/DonsRelatorio";
 import { getCurrentSession } from "@/lib/db";
 import { DONS, domDaPergunta, ESCALA, nomeDom, QTD_VIDA } from "@/lib/dons";
 import {
@@ -17,6 +18,12 @@ import {
   marcarRespostasVistas,
   type RespostaDons,
 } from "@/lib/dons-db";
+import {
+  nomeTemperamento,
+  PERGUNTAS_MOMENTO,
+  PERGUNTAS_TEMPERAMENTO,
+  QTD_TEMPERAMENTO,
+} from "@/lib/dons-perfil";
 import { PERGUNTAS_DONS, PERGUNTAS_VIDA } from "@/lib/dons-perguntas";
 import { ehMaster } from "@/lib/permissoes";
 import { displayTelefone } from "@/lib/telefone";
@@ -51,7 +58,7 @@ function Respostas160({ r }: { r: RespostaDons }) {
   return (
     <details className="rounded-2xl border border-mesa-200 bg-white p-4">
       <summary className="cursor-pointer text-sm font-medium text-mesa-800">
-        Ver as 160 respostas
+        Ver todas as respostas
       </summary>
       <div className="mt-4 space-y-6 text-sm">
         <div>
@@ -98,6 +105,41 @@ function Respostas160({ r }: { r: RespostaDons }) {
             })}
           </ol>
         </div>
+        {r.respostas_perfil && (
+          <div>
+            <p className="mb-2 font-semibold text-mesa-800">
+              Parte opcional · Temperamento e momento
+            </p>
+            <ol className="space-y-1">
+              {r.respostas_perfil.map((v, i) => {
+                const texto =
+                  i < QTD_TEMPERAMENTO
+                    ? PERGUNTAS_TEMPERAMENTO[i].texto
+                    : PERGUNTAS_MOMENTO[i - QTD_TEMPERAMENTO];
+                const rotulo =
+                  i < QTD_TEMPERAMENTO
+                    ? nomeTemperamento(PERGUNTAS_TEMPERAMENTO[i].t)
+                    : "Cansaço";
+                return (
+                  <li key={texto} className="flex gap-3 border-b border-bege-100 py-1">
+                    <span className="w-8 shrink-0 tabular-nums text-mesa-500">
+                      {i + 1}.
+                    </span>
+                    <span className="flex-1 text-mesa-800">
+                      {texto}{" "}
+                      <span className="whitespace-nowrap text-xs text-mesa-500">
+                        ({rotulo})
+                      </span>
+                    </span>
+                    <span className="w-28 shrink-0 text-right font-medium tabular-nums text-mesa-900">
+                      {v} · {ROTULO.get(v)}
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        )}
       </div>
     </details>
   );
@@ -246,6 +288,7 @@ export default async function FichaDonsPage({
                             : ""}
                         </p>
                         <p className="w-full text-sm text-mesa-700 group-open:hidden">
+                          {r.resultado_perfil?.alertas.length ? "⚠ " : ""}
                           {r.resultado_exibido.primarios.join(" / ")}
                           {r.resultado_exibido.secundarios.length > 0
                             ? ` · ${r.resultado_exibido.secundarios.join(" / ")}`
@@ -253,16 +296,25 @@ export default async function FichaDonsPage({
                           <span className="text-laranja-700">— ver detalhes</span>
                         </p>
                       </summary>
-                      <p className="mb-3 mt-4 text-xs text-mesa-500">
-                        O que apareceu para a pessoa
-                        {respostas[i + 1]
-                          ? " (os números pequenos comparam com o teste anterior)"
-                          : ""}
-                        :
-                      </p>
-                      <DonsResultado
+                      <div className="mb-5 mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <p className="text-xs text-mesa-500">
+                          O relatório da pessoa
+                          {respostas[i + 1]
+                            ? " (os números pequenos comparam com o teste anterior)"
+                            : ""}
+                          :
+                        </p>
+                        <DonsEnviarRelatorio
+                          chave={r.chave_resultado}
+                          nome={r.nome_informado}
+                          telefone={pessoa.telefone}
+                        />
+                      </div>
+                      <DonsRelatorio
                         resultado={r.resultado_exibido}
+                        perfil={r.resultado_perfil ?? null}
                         anterior={respostas[i + 1]?.pontuacao ?? null}
+                        paraLider
                       />
                       {aviso && (
                         <p className="mt-4 rounded-xl bg-bege-100 px-3 py-2 text-xs text-mesa-600">

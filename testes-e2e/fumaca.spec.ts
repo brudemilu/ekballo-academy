@@ -638,7 +638,38 @@ test.describe("teste de dons", () => {
     await expect(
       page.getByRole("heading", { name: "Histórico de testes" }),
     ).toBeVisible();
+    // O relatório completo, com o quadro que só o líder vê (issue #294).
+    await expect(
+      page.getByRole("heading", { name: "Só para você, líder" }).first(),
+    ).toBeVisible();
 
     expect(erros, `erros de JS: ${erros.join(" | ")}`).toHaveLength(0);
+  });
+
+  test("o relatório pessoal mostra inclinação, onde servir e temperamento", async ({
+    page,
+  }) => {
+    const erros = vigiarErros(page);
+    await page.goto("/dons/resultado/demo-resultado-2");
+
+    await expect(
+      page.getByRole("heading", { name: /Relatório de Maria Exemplo/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Onde você pode servir" }),
+    ).toBeVisible();
+    await expect(page.getByRole("heading", { name: /Seu temperamento/ })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Seus próximos 90 dias" }),
+    ).toBeVisible();
+    // O quadro do líder nunca aparece para a pessoa.
+    await expect(page.getByText("Só para você, líder")).toHaveCount(0);
+
+    expect(erros, `erros de JS: ${erros.join(" | ")}`).toHaveLength(0);
+  });
+
+  test("relatório com chave errada não existe", async ({ page }) => {
+    const r = await page.goto("/dons/resultado/chave-que-nao-existe");
+    expect(r?.status()).toBe(404);
   });
 });

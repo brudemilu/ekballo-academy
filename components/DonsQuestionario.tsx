@@ -1,8 +1,13 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { DonsResultado } from "@/components/DonsResultado";
-import { ESCALA, QTD_VIDA, type ResultadoDons, TOTAL_PERGUNTAS } from "@/lib/dons";
+import { ESCALA, QTD_VIDA, TOTAL_PERGUNTAS } from "@/lib/dons";
+import {
+  PERGUNTAS_MOMENTO,
+  PERGUNTAS_TEMPERAMENTO,
+  QTD_TEMPERAMENTO,
+  TOTAL_PERFIL,
+} from "@/lib/dons-perfil";
 import { PERGUNTAS_DONS, PERGUNTAS_VIDA } from "@/lib/dons-perguntas";
 import { formatTelefoneBR } from "@/lib/telefone";
 
@@ -13,15 +18,22 @@ import { formatTelefoneBR } from "@/lib/telefone";
 // Rascunho no localStorage do aparelho: o teste leva uns 20 minutos, e
 // perder tudo porque a aba recarregou é o jeito mais rápido de a pessoa
 // desistir. Ao enviar, o rascunho é apagado.
+//
+// Depois das 160 vem um convite para a parte opcional (issue #294): 38
+// frases de temperamento e de cansaço. Quem pula envia só as 160. Ao
+// enviar, a pessoa vai para o endereço pessoal do relatório.
 
 const POR_TELA = 10;
-const TELAS = TOTAL_PERGUNTAS / POR_TELA; // 16
+const TELAS = TOTAL_PERGUNTAS / POR_TELA; // 16 telas de dons: 0..15
+const TELA_CONVITE = TELAS; // 16: "quer responder a parte opcional?"
+const TELAS_PERFIL = Math.ceil(TOTAL_PERFIL / POR_TELA); // 4 telas: 17..20
 
 type Rascunho = {
   nome: string;
   idade: string;
   telefone: string;
   respostas: (number | null)[];
+  perfil?: (number | null)[];
   tela: number;
 };
 
@@ -45,6 +57,19 @@ function pergunta(i: number): { numero: number; texto: string } {
     : { numero: i - QTD_VIDA + 1, texto: PERGUNTAS_DONS[i - QTD_VIDA] };
 }
 
+/** Frase da parte opcional pelo índice (0–37). */
+function perguntaPerfil(i: number): { numero: number; texto: string } {
+  return {
+    numero: i + 1,
+    texto:
+      i < QTD_TEMPERAMENTO
+        ? PERGUNTAS_TEMPERAMENTO[i].texto
+        : PERGUNTAS_MOMENTO[i - QTD_TEMPERAMENTO],
+  };
+}
+
+const vazioPerfil = () => Array<number | null>(TOTAL_PERFIL).fill(null);
+
 export function DonsQuestionario({
   token,
   nomeConhecido,
@@ -60,12 +85,13 @@ export function DonsQuestionario({
   const [respostas, setRespostas] = useState<(number | null)[]>(() =>
     Array(TOTAL_PERGUNTAS).fill(null),
   );
-  // -1 = identificação; 0..15 = telas de perguntas.
+  const [perfil, setPerfil] = useState<(number | null)[]>(vazioPerfil);
+  // -1 = identificação; 0..15 = dons; 16 = convite; 17..20 = parte opcional.
   const [tela, setTela] = useState(-1);
   const [faltando, setFaltando] = useState<Set<number>>(new Set());
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [resultado, setResultado] = useState<ResultadoDons | null>(null);
+  const [enviado, setEnviado] = useState(false);
   const [retomou, setRetomou] = useState(false);
   const cartoes = useRef<Map<number, HTMLLIElement>>(new Map());
   const topo = useRef<HTMLDivElement>(null);
@@ -78,24 +104,38 @@ export function DonsQuestionario({
     setIdade(r.idade);
     setTelefone(r.telefone);
     setRespostas(r.respostas);
+    if (Array.isArray(r.perfil) && r.perfil.length === TOTAL_PERFIL)
+      setPerfil(r.perfil);
     if (r.respostas.some((v) => v !== null)) {
-      setTela(Math.min(Math.max(r.tela, 0), TELAS - 1));
+      setTela(Math.min(Math.max(r.tela, 0), TELA_CONVITE + TELAS_PERFIL));
       setRetomou(true);
     }
   }, [chave, nomeConhecido]);
 
   useEffect(() => {
-    if (resultado) return;
+    if (enviado) return;
     try {
-      const r: Rascunho = { nome, idade, telefone, respostas, tela };
+      const r: Rascunho = { nome, idade, telefone, respostas, perfil, tela };
       localStorage.setItem(chave, JSON.stringify(r));
     } catch {
       // Navegador sem armazenamento (aba anônima): segue sem rascunho.
     }
-  }, [chave, nome, idade, telefone, respostas, tela, resultado]);
+  }, [chave, nome, idade, telefone, respostas, perfil, tela, enviado]);
 
+  const naParteOpcional = tela > TELA_CONVITE;
+  // Índices (no array da parte atual) das perguntas desta tela.
+  const indicesDaTela = (t: number): number[] =>
+    t > TELA_CONVITE
+      ? Array.from(
+          { length: POR_TELA },
+          (_, k) => (t - TELA_CONVITE - 1) * POR_TELA + k,
+        ).filter((k) => k < TOTAL_PERFIL)
+      : Array.from({ length: POR_TELA }, (_, k) => t * POR_TELA + k);
+  const atual = naParteOpcional ? perfil : respostas;
+  const totalAtual = naParteOpcional ? TOTAL_PERFIL : TOTAL_PERGUNTAS;
   const respondidas = respostas.filter((v) => v !== null).length;
-  const progresso = Math.round((respondidas / TOTAL_PERGUNTAS) * 100);
+  const respondidasAtual = atual.filter((v) => v !== null).length;
+  const progresso = Math.round((respondidasAtual / totalAtual) * 100);
 
   function irPara(n: number) {
     setTela(n);
@@ -106,8 +146,8 @@ export function DonsQuestionario({
   }
 
   function marcar(i: number, valor: number) {
-    setRespostas((atual) => {
-      const novo = [...atual];
+    (naParteOpcional ? setPerfil : setRespostas)((lista) => {
+      const novo = [...lista];
       novo[i] = valor;
       return novo;
     });
@@ -118,10 +158,7 @@ export function DonsQuestionario({
       return n;
     });
     // Leva até a próxima pergunta ainda sem resposta desta tela.
-    const inicio = tela * POR_TELA;
-    const proxima = Array.from({ length: POR_TELA }, (_, k) => inicio + k).find(
-      (k) => k > i && respostas[k] === null,
-    );
+    const proxima = indicesDaTela(tela).find((k) => k > i && atual[k] === null);
     if (proxima !== undefined) {
       setTimeout(
         () =>
@@ -144,10 +181,7 @@ export function DonsQuestionario({
   }
 
   async function avancar() {
-    const inicio = tela * POR_TELA;
-    const vazias = Array.from({ length: POR_TELA }, (_, k) => inicio + k).filter(
-      (k) => respostas[k] === null,
-    );
+    const vazias = indicesDaTela(tela).filter((k) => atual[k] === null);
     if (vazias.length > 0) {
       setFaltando(new Set(vazias));
       cartoes.current
@@ -155,28 +189,34 @@ export function DonsQuestionario({
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
-    if (tela < TELAS - 1) {
+    if (tela < TELA_CONVITE + TELAS_PERFIL) {
       irPara(tela + 1);
       return;
     }
-    await enviar();
+    await enviar(true);
   }
 
-  async function enviar() {
+  async function enviar(comPerfil: boolean) {
     setEnviando(true);
     setErro(null);
     try {
       const resp = await fetch(`/api/dons/${encodeURIComponent(token)}`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ nome, idade, telefone, respostas }),
+        body: JSON.stringify({
+          nome,
+          idade,
+          telefone,
+          respostas,
+          perfil: comPerfil ? perfil : null,
+        }),
       });
       const dados = (await resp.json().catch(() => ({}))) as {
         ok?: boolean;
         erro?: string;
-        resultado?: ResultadoDons;
+        chave?: string;
       };
-      if (!resp.ok || !dados.ok || !dados.resultado) {
+      if (!resp.ok || !dados.ok || !dados.chave) {
         setErro(
           dados.erro ?? "Não foi possível enviar. Confira a internet e tente de novo.",
         );
@@ -187,8 +227,8 @@ export function DonsQuestionario({
       } catch {
         // sem armazenamento: nada a limpar
       }
-      setResultado(dados.resultado);
-      requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "smooth" }));
+      setEnviado(true);
+      window.location.assign(`/dons/resultado/${encodeURIComponent(dados.chave)}`);
     } catch {
       setErro("Sem conexão. Suas respostas continuam aqui — tente enviar de novo.");
     } finally {
@@ -196,28 +236,65 @@ export function DonsQuestionario({
     }
   }
 
-  // ---------------- resultado ----------------
-  if (resultado) {
+  // ---------------- enviado: indo para o relatório ----------------
+  if (enviado) {
     return (
-      <div>
-        <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-laranja-600">
-          Teste concluído
-        </p>
-        <h1 className="mb-3 font-serif text-3xl font-semibold leading-tight text-mesa-900">
+      <div className="rounded-2xl border border-mesa-200 bg-white p-8 text-center">
+        <h1 className="mb-2 font-serif text-2xl font-semibold text-mesa-900">
           Obrigado, {nome.trim().split(/\s+/)[0]}!
         </h1>
-        <p className="mb-8 text-justify hyphens-auto leading-relaxed text-mesa-700">
-          Suas respostas foram enviadas ao seu líder. Este resultado não é um rótulo: é
-          um ponto de partida para conversar sobre como Deus tem agido em você e onde
-          você pode servir. Guarde-o e leve-o para a próxima conversa.
+        <p className="text-mesa-600">Preparando o seu relatório…</p>
+      </div>
+    );
+  }
+
+  // ---------------- convite para a parte opcional ----------------
+  if (tela === TELA_CONVITE) {
+    return (
+      <div ref={topo} className="scroll-mt-4">
+        <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-laranja-600">
+          160 de 160 respondidas
         </p>
-        <DonsResultado resultado={resultado} />
+        <h1 className="mb-4 font-serif text-3xl font-semibold leading-tight text-mesa-900">
+          Quer conhecer também o seu jeito de ser?
+        </h1>
+        <div className="mb-8 space-y-3 text-justify hyphens-auto leading-relaxed text-mesa-700">
+          <p>
+            Falta pouco. Em mais 38 frases curtas, uns 5 minutos, o seu relatório mostra
+            também o seu temperamento (sanguíneo, colérico, melancólico ou fleumático),
+            como ele combina com o seu dom e como você está no momento: servindo
+            descansado ou se cansando.
+          </p>
+          <p>É opcional. Se preferir, veja o resultado agora.</p>
+        </div>
+        {erro && (
+          <p className="mb-4 rounded-xl bg-erro-50 px-4 py-3 text-sm text-erro-600">
+            {erro}
+          </p>
+        )}
+        <div className="flex flex-col gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={() => irPara(TELA_CONVITE + 1)}
+            className="rounded-full bg-laranja-500 px-6 py-3 font-semibold text-white shadow-sm hover:bg-laranja-600"
+          >
+            Responder as 38 frases
+          </button>
+          <button
+            type="button"
+            onClick={() => enviar(false)}
+            disabled={enviando}
+            className="rounded-full border border-mesa-300 bg-white px-6 py-3 font-medium text-mesa-800 hover:border-laranja-400 disabled:opacity-60"
+          >
+            {enviando ? "Enviando…" : "Pular e ver meu resultado"}
+          </button>
+        </div>
         <button
           type="button"
-          onClick={() => window.print()}
-          className="nao-imprimir mt-8 rounded-full border border-mesa-300 bg-white px-5 py-2.5 text-sm font-medium text-mesa-800 hover:border-laranja-400"
+          onClick={() => irPara(TELAS - 1)}
+          className="mt-6 text-sm text-mesa-600 hover:text-laranja-700"
         >
-          Imprimir ou salvar em PDF
+          ← Voltar às perguntas
         </button>
       </div>
     );
@@ -304,19 +381,22 @@ export function DonsQuestionario({
   }
 
   // ---------------- perguntas ----------------
-  const inicio = tela * POR_TELA;
-  const indices = Array.from({ length: POR_TELA }, (_, k) => inicio + k);
-  const parteVida = inicio < QTD_VIDA;
+  const indices = indicesDaTela(tela);
+  const parteVida = !naParteOpcional && tela * POR_TELA < QTD_VIDA;
 
   return (
     <div ref={topo} className="scroll-mt-4">
       <div className="sticky top-0 z-10 -mx-4 mb-6 border-b border-mesa-200 bg-bege-50/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <div className="mb-1.5 flex items-baseline justify-between text-xs text-mesa-600">
           <span className="font-medium text-mesa-800">
-            {parteVida ? "Parte 1 · Vida ministerial" : "Parte 2 · Dons ministeriais"}
+            {naParteOpcional
+              ? "Parte opcional · Seu jeito e seu momento"
+              : parteVida
+                ? "Parte 1 · Vida ministerial"
+                : "Parte 2 · Dons ministeriais"}
           </span>
           <span className="tabular-nums">
-            {respondidas} de {TOTAL_PERGUNTAS}
+            {respondidasAtual} de {totalAtual}
           </span>
         </div>
         <div
@@ -342,7 +422,7 @@ export function DonsQuestionario({
 
       <ol className="space-y-4">
         {indices.map((i) => {
-          const p = pergunta(i);
+          const p = naParteOpcional ? perguntaPerfil(i) : pergunta(i);
           const falta = faltando.has(i);
           return (
             <li
@@ -367,7 +447,7 @@ export function DonsQuestionario({
                 className="grid grid-cols-5 gap-1.5"
               >
                 {ESCALA.map((op) => {
-                  const marcado = respostas[i] === op.valor;
+                  const marcado = atual[i] === op.valor;
                   return (
                     // biome-ignore lint/a11y/useSemanticElements: botão grande e tocável no celular; o papel de rádio vai no ARIA
                     <button
@@ -415,7 +495,9 @@ export function DonsQuestionario({
           Voltar
         </button>
         <span className="text-xs tabular-nums text-mesa-500">
-          Tela {tela + 1} de {TELAS}
+          {naParteOpcional
+            ? `Tela ${tela - TELA_CONVITE} de ${TELAS_PERFIL}`
+            : `Tela ${tela + 1} de ${TELAS}`}
         </span>
         <button
           type="button"
@@ -423,7 +505,7 @@ export function DonsQuestionario({
           disabled={enviando}
           className="rounded-full bg-laranja-500 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-laranja-600 disabled:opacity-60"
         >
-          {tela < TELAS - 1
+          {tela !== TELA_CONVITE + TELAS_PERFIL
             ? "Continuar"
             : enviando
               ? "Enviando…"

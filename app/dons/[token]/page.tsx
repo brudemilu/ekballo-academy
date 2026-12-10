@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { DonsQuestionario } from "@/components/DonsQuestionario";
-import { DonsResultado } from "@/components/DonsResultado";
 import { Logo } from "@/components/Logo";
 import { situacaoDoLink } from "@/lib/dons-db";
 
@@ -72,27 +72,9 @@ export default async function TesteDonsPage({
       />
     );
   }
+  // Link pessoal já respondido: o relatório mora no endereço pessoal.
   if (situacao.estado === "respondido") {
-    const data = new Intl.DateTimeFormat("pt-BR", {
-      timeZone: "America/Sao_Paulo",
-      day: "numeric",
-      month: "long",
-      year: "numeric",
-    }).format(new Date(situacao.respondidoEm));
-    return (
-      <Moldura>
-        <p className="mb-2 text-xs font-medium uppercase tracking-[0.2em] text-laranja-600">
-          Teste de Dons Ministeriais
-        </p>
-        <h1 className="mb-2 font-serif text-3xl font-semibold text-mesa-900">
-          Você já respondeu este teste
-        </h1>
-        <p className="mb-8 text-mesa-600">
-          {situacao.nome} · {data}. Este é o resultado que apareceu para você.
-        </p>
-        <DonsResultado resultado={situacao.resultado} />
-      </Moldura>
-    );
+    redirect(`/dons/resultado/${situacao.chave}`);
   }
 
   return (

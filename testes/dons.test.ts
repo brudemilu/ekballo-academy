@@ -77,15 +77,15 @@ describe("faixas de interpretação", () => {
     expect(faixaDe(45, FAIXAS_DOM).min).toBe(0);
     expect(faixaDe(46, FAIXAS_DOM).min).toBe(46);
     expect(faixaDe(105, FAIXAS_DOM).min).toBe(86);
-    expect(faixaDe(106, FAIXAS_DOM).texto).toMatch(/chamado específico/);
+    expect(faixaDe(106, FAIXAS_DOM).texto).toMatch(/inclinação muito forte/);
     expect(faixaDe(120, FAIXAS_DOM).max).toBe(120);
   });
 
   it("vida ministerial: os limites caem na faixa certa", () => {
-    expect(faixaDe(10, FAIXAS_VIDA).texto).toMatch(/ajuda urgente/);
+    expect(faixaDe(10, FAIXAS_VIDA).texto).toMatch(/precisa de cuidado agora/);
     expect(faixaDe(11, FAIXAS_VIDA).min).toBe(11);
     expect(faixaDe(35, FAIXAS_VIDA).min).toBe(31);
-    expect(faixaDe(36, FAIXAS_VIDA).texto).toMatch(/autoridade espiritual/);
+    expect(faixaDe(36, FAIXAS_VIDA).texto).toMatch(/madura e disciplinada/);
   });
 
   it("valor fora da escala não quebra", () => {
@@ -150,7 +150,7 @@ describe("resultado exibido", () => {
       vida: 33,
       dons: { apostolo: 50, profeta: 40, pastor: 110, mestre: 90, evangelista: 20 },
     });
-    expect(r.vida.faixa).toMatch(/capacidade espiritual adequada/);
+    expect(r.vida.faixa).toMatch(/vida espiritual consistente/);
     expect(r.primarios).toEqual(["Pastor"]);
     expect(r.secundarios).toEqual(["Mestre"]);
     expect(r.dons.map((d) => d.nome)).toEqual([
@@ -160,7 +160,7 @@ describe("resultado exibido", () => {
       "Mestre",
       "Evangelista",
     ]);
-    expect(r.dons[2].faixa).toMatch(/ofício/);
+    expect(r.dons[2].faixa).toMatch(/inclinação muito forte/);
     expect(r.versao).toBeTruthy();
   });
 });

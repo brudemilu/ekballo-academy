@@ -398,3 +398,39 @@ export function DonsApagarTeste({ id }: { id: string }) {
     </button>
   );
 }
+
+/** Manda à pessoa o endereço do relatório dela (issue #294). */
+export function DonsEnviarRelatorio({
+  chave,
+  nome,
+  telefone,
+}: {
+  chave: string;
+  nome: string;
+  telefone: string | null;
+}) {
+  const origem = useOrigem();
+  const url = `${origem}/dons/resultado/${chave}`;
+  const primeiro = nome.trim().split(/\s+/)[0] ?? "";
+  const texto = `Olá, ${primeiro}! Aqui está o seu relatório do Teste de Dons Ministeriais, com o que apareceu para você, onde servir e um plano para os próximos 90 dias: ${url}`;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <a
+        href={`https://wa.me/${telefone ?? ""}?text=${encodeURIComponent(texto)}`}
+        target="_blank"
+        rel="noreferrer"
+        className="rounded-full bg-[#25D366] px-3 py-1 text-xs font-semibold text-white hover:brightness-95"
+      >
+        Mandar o relatório pelo WhatsApp
+      </a>
+      <a
+        href={`/dons/resultado/${chave}`}
+        target="_blank"
+        rel="noreferrer"
+        className="rounded-full border border-mesa-300 bg-white px-3 py-1 text-xs font-medium text-mesa-800 hover:border-laranja-400"
+      >
+        Abrir como a pessoa vê
+      </a>
+    </div>
+  );
+}

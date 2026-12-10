@@ -13,6 +13,7 @@ import {
   listConvitesAbertos,
   listPessoasDons,
 } from "@/lib/dons-db";
+import { nomeTemperamento } from "@/lib/dons-perfil";
 import { ehMaster } from "@/lib/permissoes";
 import { displayTelefone } from "@/lib/telefone";
 
@@ -209,6 +210,14 @@ export default async function DonsPage({
                               {p.novas === 1 ? "Novo" : `${p.novas} novos`}
                             </span>
                           )}
+                          {p.ultima?.resultado_perfil?.alertas.length ? (
+                            <span
+                              className="ml-2 rounded-full bg-erro-50 px-2 py-0.5 text-[11px] font-semibold text-erro-600"
+                              title="O último teste mostrou sinais de esgotamento ou desânimo"
+                            >
+                              ⚠ Atenção
+                            </span>
+                          ) : null}
                         </p>
                         <p className="text-xs text-mesa-500">
                           {p.telefone ? displayTelefone(p.telefone) : "Sem WhatsApp"}
@@ -233,6 +242,16 @@ export default async function DonsPage({
                               · {r.secundarios.join(" / ")}
                             </span>
                           )}
+                          {p.ultima?.resultado_perfil &&
+                            !p.ultima.resultado_perfil.temperamento.equilibrado && (
+                              <span className="text-mesa-600">
+                                {" "}
+                                · temperamento{" "}
+                                {p.ultima.resultado_perfil.temperamento.principais
+                                  .map(nomeTemperamento)
+                                  .join(" / ")}
+                              </span>
+                            )}
                         </p>
                         <div className="mt-2 grid grid-cols-6 gap-1 text-center text-[11px] text-mesa-600">
                           {r.dons.map((d) => (
