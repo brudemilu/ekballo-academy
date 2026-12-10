@@ -26,7 +26,9 @@ import {
   VERSAO_TESTE,
   validarRespostas,
 } from "@/lib/dons";
+import { pontuarPerfil, type ResultadoPerfil, validarPerfil } from "@/lib/dons-perfil";
 import { isMockMode } from "@/lib/mock-data";
+import { siteBase } from "@/lib/site-url";
 import { createServiceClient } from "@/lib/supabase/service";
 import { normalizeTelefoneBR } from "@/lib/telefone";
 
@@ -62,6 +64,11 @@ export type RespostaDons = {
   pontuacao_planilha: Pontuacao | null;
   origem: "link" | "planilha";
   vista_em: string | null;
+  /** Parte opcional (temperamento + cansaço); nulo se a pessoa pulou. */
+  respostas_perfil: number[] | null;
+  resultado_perfil: ResultadoPerfil | null;
+  /** Endereço pessoal do relatório: /dons/resultado/<chave>. */
+  chave_resultado: string;
 };
 
 export type AnotacaoDons = {
@@ -76,7 +83,13 @@ export type PessoaResumo = PessoaDons & {
   novas: number;
   ultima: Pick<
     RespostaDons,
-    "id" | "respondido_em" | "idade" | "pontuacao" | "resultado_exibido" | "origem"
+    | "id"
+    | "respondido_em"
+    | "idade"
+    | "pontuacao"
+    | "resultado_exibido"
+    | "origem"
+    | "resultado_perfil"
   > | null;
 };
 
@@ -94,8 +107,12 @@ function respostaFicticia(
   quando: string,
   semente: number,
   vista: boolean,
+  comPerfil = false,
 ): RespostaDons {
   const respostas = respostasFicticias(semente);
+  const perfil = comPerfil
+    ? Array.from({ length: 38 }, (_, i) => (i * 3 + semente) % 5)
+    : null;
   const pontuacao = pontuar(respostas);
   return {
     id,
@@ -112,6 +129,9 @@ function respostaFicticia(
     pontuacao_planilha: null,
     origem: "link",
     vista_em: vista ? quando : null,
+    respostas_perfil: perfil,
+    resultado_perfil: perfil ? pontuarPerfil(perfil) : null,
+    chave_resultado: `demo-resultado-${semente}`,
   };
 }
 
@@ -144,6 +164,7 @@ const MOCK = {
       "2026-04-02T10:00:00Z",
       2,
       false,
+      true,
     ),
     respostaFicticia(
       "00000000-0000-4000-8000-0000000d0103",
@@ -207,6 +228,7 @@ function resumir(p: PessoaDons, respostas: RespostaDons[]): PessoaResumo {
           pontuacao: u.pontuacao,
           resultado_exibido: u.resultado_exibido,
           origem: u.origem,
+          resultado_perfil: u.resultado_perfil ?? null,
         }
       : null,
   };
@@ -227,7 +249,7 @@ export async function listPessoasDons(): Promise<PessoaResumo[]> {
       s
         .from("dons_respostas")
         .select(
-          "id, pessoa_id, respondido_em, idade, pontuacao, resultado_exibido, origem, vista_em",
+          "id, pessoa_id, respondido_em, idade, pontuacao, resultado_exibido, origem, vista_em, resultado_perfil",
         ),
     ]);
     if (p.error) throw new Error(p.error.message);
@@ -498,9 +520,8 @@ export type SituacaoLink =
     }
   | {
       estado: "respondido";
-      respondidoEm: string;
-      resultado: ResultadoDons;
-      nome: string;
+      /** O relatório fica no endereço pessoal; a página leva para lá. */
+      chave: string;
     };
 
 export async function situacaoDoLink(token: string): Promise<SituacaoLink> {
@@ -533,7 +554,7 @@ export async function situacaoDoLink(token: string): Promise<SituacaoLink> {
           .maybeSingle(),
         s
           .from("dons_respostas")
-          .select("respondido_em, resultado_exibido, nome_informado")
+          .select("chave_resultado")
           .eq("convite_id", convite.id)
           .order("respondido_em", { ascending: false })
           .limit(1)
@@ -547,12 +568,7 @@ export async function situacaoDoLink(token: string): Promise<SituacaoLink> {
   if (!convite) return { estado: "invalido" };
   // Link pessoal vale uma resposta: quem volta nele revê o que apareceu.
   if (jaRespondida) {
-    return {
-      estado: "respondido",
-      respondidoEm: jaRespondida.respondido_em,
-      resultado: jaRespondida.resultado_exibido,
-      nome: jaRespondida.nome_informado,
-    };
+    return { estado: "respondido", chave: jaRespondida.chave_resultado };
   }
   if (!convite.ativo) return { estado: "inativo" };
   return {
@@ -567,10 +583,12 @@ export type EnvioPublico = {
   idade: unknown;
   telefone: unknown;
   respostas: unknown;
+  /** As 38 da parte opcional, ou nada se a pessoa pulou. */
+  perfil?: unknown;
 };
 
 export type ResultadoEnvio =
-  | { ok: true; resultado: ResultadoDons }
+  | { ok: true; resultado: ResultadoDons; chave: string }
   | { ok: false; status: number; erro: string };
 
 /**
@@ -595,6 +613,9 @@ export async function registrarRespostaPublica(
 
   const respostas = validarRespostas(envio.respostas);
   if (!respostas) return { ok: false, status: 400, erro: "Faltam respostas no teste." };
+  const perfil = validarPerfil(envio.perfil);
+  if (perfil === "invalido")
+    return { ok: false, status: 400, erro: "Faltam respostas na parte opcional." };
 
   const convite = situacao.convite;
   const nomeDigitado =
@@ -621,6 +642,7 @@ export async function registrarRespostaPublica(
 
   const pontuacao = pontuar(respostas);
   const resultado = montarResultado(pontuacao);
+  const resultadoPerfil = perfil ? pontuarPerfil(perfil) : null;
   const linha = {
     pessoa_id: pessoaId,
     convite_id: convite.id,
@@ -632,29 +654,123 @@ export async function registrarRespostaPublica(
     pontuacao,
     resultado_exibido: resultado,
     origem: "link" as const,
+    respostas_perfil: perfil,
+    resultado_perfil: resultadoPerfil,
   };
 
   if (isMockMode()) {
+    const chave = novoToken();
     MOCK.respostas.push({
       id: idMock(),
       ...linha,
       respondido_em: new Date().toISOString(),
       pontuacao_planilha: null,
       vista_em: null,
+      chave_resultado: chave,
     });
     convite.usos += 1;
-    return { ok: true, resultado };
+    return { ok: true, resultado, chave };
   }
 
   const s = db();
-  const { error } = await s.from("dons_respostas").insert(linha);
-  if (error)
+  const { data: gravada, error } = await s
+    .from("dons_respostas")
+    .insert(linha)
+    .select("chave_resultado")
+    .single();
+  if (error || !gravada)
     return { ok: false, status: 500, erro: "Não foi possível salvar. Tente de novo." };
   await s
     .from("dons_convites")
     .update({ usos: convite.usos + 1 })
     .eq("id", convite.id);
-  return { ok: true, resultado };
+  if (resultadoPerfil && resultadoPerfil.alertas.length > 0) {
+    // Melhor esforço: o aviso falhar não pode desfazer a resposta gravada.
+    await avisarLider(nome, telefone, pessoaId, resultadoPerfil.alertas).catch((e) =>
+      console.error("[dons] aviso ao líder:", e),
+    );
+  }
+  return {
+    ok: true,
+    resultado,
+    chave: (gravada as { chave_resultado: string }).chave_resultado,
+  };
+}
+
+/**
+ * Sinal de esgotamento ou de desânimo frequente: o líder fica sabendo
+ * pelo WhatsApp (fila, sai em ~1 min), além do selo no painel. Mesmo
+ * destino do aviso de respostas: AVISO_RESPOSTAS_DESTINO, ou o telefone
+ * do primeiro admin. Sem destino, só o painel avisa.
+ */
+async function avisarLider(
+  nome: string,
+  telefone: string | null,
+  pessoaId: string,
+  alertas: ResultadoPerfil["alertas"],
+): Promise<void> {
+  const s = db();
+  let destino = (process.env.AVISO_RESPOSTAS_DESTINO || "").replace(/\D+/g, "");
+  if (!destino) {
+    const { data } = await s
+      .from("profiles")
+      .select("telefone")
+      .eq("is_admin", true)
+      .not("telefone", "is", null)
+      .order("created_at", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    destino = ((data as { telefone?: string } | null)?.telefone || "").replace(
+      /\D+/g,
+      "",
+    );
+  }
+  if (destino.length < 12) return;
+  const sinais = alertas
+    .map((a) =>
+      a === "esgotamento" ? "sinais fortes de esgotamento" : "desânimo frequente",
+    )
+    .join(" e ");
+  const base = siteBase();
+  const ficha = base ? `\n${base}/admin/dons/${pessoaId}` : "";
+  await s.from("whatsapp_fila").insert({
+    telefone: destino,
+    corpo:
+      `⚠️ *Teste de Dons*: ${nome}${telefone ? ` (${telefone})` : ""} acabou de responder ` +
+      `e mostrou ${sinais}. Vale procurar essa pessoa.${ficha}`,
+  });
+}
+
+export type RelatorioDons = {
+  nome: string;
+  respondidoEm: string;
+  resultado: ResultadoDons;
+  perfil: ResultadoPerfil | null;
+};
+
+/** O relatório pelo endereço pessoal. Só a linha da chave exata. */
+export async function getRelatorioPorChave(
+  chave: string,
+): Promise<RelatorioDons | null> {
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(chave)) return null;
+  let r: RespostaDons | undefined;
+  if (isMockMode()) {
+    r = MOCK.respostas.find((x) => x.chave_resultado === chave);
+  } else {
+    const { data } = await db()
+      .from("dons_respostas")
+      .select("nome_informado, respondido_em, resultado_exibido, resultado_perfil")
+      .eq("chave_resultado", chave)
+      .maybeSingle();
+    r = (data as RespostaDons | null) ?? undefined;
+  }
+  if (!r) return null;
+  return {
+    nome: r.nome_informado,
+    respondidoEm: r.respondido_em,
+    resultado: r.resultado_exibido,
+    perfil: r.resultado_perfil ?? null,
+  };
 }
 
 async function pessoasComTelefone(telefone: string): Promise<PessoaDons[]> {

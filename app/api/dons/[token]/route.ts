@@ -31,10 +31,11 @@ export async function POST(
       idade: body.idade,
       telefone: body.telefone,
       respostas: body.respostas,
+      perfil: body.perfil,
     });
     if (!r.ok)
       return NextResponse.json({ ok: false, erro: r.erro }, { status: r.status });
-    return NextResponse.json({ ok: true, resultado: r.resultado });
+    return NextResponse.json({ ok: true, resultado: r.resultado, chave: r.chave });
   } catch (e) {
     console.error("[dons] envio público:", e);
     return NextResponse.json(

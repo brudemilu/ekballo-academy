@@ -52,29 +52,26 @@ export const ESCALA: readonly { valor: number; rotulo: string }[] = [
 
 export type Faixa = { min: number; max: number; texto: string };
 
-// Textos da legenda da planilha, só com a ortografia acertada.
+// Textos das faixas. Os da planilha original prometiam o que um
+// questionário não pode dar ("você tem autoridade e o ofício", "este
+// não é o seu dom"); desde a issue #294 falam em inclinação, e funções
+// na igreja ficam com a liderança. O resultado na tela usa sempre estes
+// textos, mesmo para testes antigos: o retrato gravado guarda os
+// números, e o texto antigo continua no banco para quem quiser comparar.
 export const FAIXAS_DOM: readonly Faixa[] = [
-  { min: 0, max: 45, texto: "Indica que este não é o seu dom ministerial." },
-  {
-    min: 46,
-    max: 65,
-    texto: "Indica que você tem alguma influência neste dom ministerial.",
-  },
+  { min: 0, max: 45, texto: "Esta não é a sua inclinação mais forte hoje." },
+  { min: 46, max: 65, texto: "Você tem alguma inclinação nesta área." },
   {
     min: 66,
     max: 85,
-    texto: "Indica que você pode se aperfeiçoar neste dom e fluir nele.",
+    texto: "Você pode se desenvolver nesta área e servir bem nela.",
   },
-  {
-    min: 86,
-    max: 105,
-    texto: "Indica que você tem um encargo neste dom ministerial.",
-  },
+  { min: 86, max: 105, texto: "Você tem um encargo nesta área." },
   {
     min: 106,
     max: 120,
     texto:
-      "Indica que você tem um chamado específico para este dom; você tem autoridade e o ofício.",
+      "Você tem uma inclinação muito forte nesta área. Converse com sua liderança sobre como servir nela.",
   },
 ];
 
@@ -82,27 +79,32 @@ export const FAIXAS_VIDA: readonly Faixa[] = [
   {
     min: 0,
     max: 10,
-    texto: "Indica que você precisa de ajuda urgente de seu pastor ou líder.",
+    texto:
+      "Sua vida com Deus precisa de cuidado agora. Procure seu pastor ou líder para caminhar com você.",
   },
   {
     min: 11,
     max: 20,
     texto:
-      "Indica que você está com deficiências espirituais e precisa ser treinado e discipulado.",
+      "Há práticas básicas da vida cristã para fortalecer. Um discipulador pode ajudar você.",
   },
   {
     min: 21,
     max: 30,
-    texto:
-      "Indica que você precisa evoluir para seu crescimento ministerial (procure um mentoreamento).",
+    texto: "Você tem uma boa base. Alguém mais experiente pode ajudar você a crescer.",
   },
   {
     min: 31,
     max: 35,
     texto:
-      "Indica que você tem uma capacidade espiritual adequada para assumir responsabilidades ministeriais.",
+      "Você tem uma vida espiritual consistente para assumir responsabilidades no serviço.",
   },
-  { min: 36, max: 40, texto: "Indica que você tem autoridade espiritual." },
+  {
+    min: 36,
+    max: 40,
+    texto:
+      "Você tem uma vida espiritual madura e disciplinada. Continue servindo a partir dela.",
+  },
 ];
 
 /** Dom medido pela pergunta N (1 a 150) da segunda parte. */
@@ -188,6 +190,21 @@ export type ResultadoDons = {
   primarios: string[];
   secundarios: string[];
 };
+
+/** Primário e secundário a partir do retrato gravado, em chaves. */
+export function destaquesDoResultado(r: ResultadoDons): {
+  primarios: Dom[];
+  secundarios: Dom[];
+} {
+  return destaques(pontosDoResultado(r));
+}
+
+export function pontosDoResultado(r: ResultadoDons): Record<Dom, number> {
+  return Object.fromEntries(r.dons.map((d) => [d.dom, d.pontos])) as Record<
+    Dom,
+    number
+  >;
+}
 
 export function montarResultado(p: Pontuacao): ResultadoDons {
   const { primarios, secundarios } = destaques(p.dons);

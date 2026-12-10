@@ -59,6 +59,8 @@ export default defineConfig({
         "lib/painel.ts",
         "lib/crescimento.ts",
         "lib/dons.ts",
+        "lib/dons-perfil.ts",
+        "lib/dons-relatorio.ts",
       ],
       thresholds: {
         // Piso, não meta. Serve para acusar remoção de teste, não

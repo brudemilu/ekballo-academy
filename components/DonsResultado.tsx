@@ -1,6 +1,7 @@
 import {
   FAIXAS_DOM,
   FAIXAS_VIDA,
+  faixaDe,
   nivelDaFaixa,
   type Pontuacao,
   type ResultadoDons,
@@ -61,7 +62,9 @@ export function DonsResultado({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-laranja-200 bg-laranja-50 p-4">
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-laranja-700">
-            {resultado.primarios.length > 1 ? "Dons primários" : "Dom primário"}
+            {resultado.primarios.length > 1
+              ? "Inclinações mais fortes"
+              : "Inclinação mais forte"}
           </p>
           <p className="mt-1 font-serif text-2xl font-semibold text-mesa-900">
             {juntar(resultado.primarios)}
@@ -69,7 +72,9 @@ export function DonsResultado({
         </div>
         <div className="rounded-2xl border border-bege-200 bg-bege-100 p-4">
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-bege-600">
-            {resultado.secundarios.length > 1 ? "Dons secundários" : "Dom secundário"}
+            {resultado.secundarios.length > 1
+              ? "Inclinações que acompanham"
+              : "Inclinação que acompanha"}
           </p>
           <p className="mt-1 font-serif text-2xl font-semibold text-mesa-900">
             {resultado.secundarios.length > 0 ? juntar(resultado.secundarios) : "—"}
@@ -100,7 +105,13 @@ export function DonsResultado({
                     style={{ width: `${Math.round((d.pontos / d.maximo) * 100)}%` }}
                   />
                 </div>
-                {!compacto && <p className="mt-1 text-sm text-mesa-600">{d.faixa}</p>}
+                {/* Texto da faixa atual, não o gravado: os antigos prometiam
+                    "ofício" e "autoridade" (issue #294). */}
+                {!compacto && (
+                  <p className="mt-1 text-sm text-mesa-600">
+                    {faixaDe(d.pontos, FAIXAS_DOM).texto}
+                  </p>
+                )}
               </li>
             );
           })}
@@ -129,7 +140,9 @@ export function DonsResultado({
             }}
           />
         </div>
-        <p className="mt-1 text-sm text-mesa-600">{resultado.vida.faixa}</p>
+        <p className="mt-1 text-sm text-mesa-600">
+          {faixaDe(resultado.vida.pontos, FAIXAS_VIDA).texto}
+        </p>
       </section>
 
       {!compacto && (
