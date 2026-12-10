@@ -326,6 +326,24 @@ export async function listConvitesAbertos(): Promise<ConviteDons[]> {
   return (data ?? []) as ConviteDons[];
 }
 
+/**
+ * O link público do teste (issue #291): um só, que qualquer pessoa com ele
+ * responde. É o link aberto ativo mais antigo; se não houver nenhum, nasce
+ * aqui na primeira vez que o painel abre. Encerrar este link no painel faz
+ * o próximo aberto ativo (ou um novo) assumir o lugar.
+ */
+export async function linkPublicoDoTeste(): Promise<ConviteDons> {
+  const abertos = (await listConvitesAbertos())
+    .filter((c) => c.ativo)
+    .sort((a, b) => a.criado_em.localeCompare(b.criado_em));
+  if (abertos[0]) return abertos[0];
+  const { convite } = await criarConvite({
+    tipo: "aberto",
+    titulo: "Link público do teste",
+  });
+  return convite;
+}
+
 export type NovoConvite =
   | { tipo: "pessoal"; pessoaId: string }
   | { tipo: "pessoal-novo"; nome: string; telefone: string | null }

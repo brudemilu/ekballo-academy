@@ -6,13 +6,17 @@ import {
   DonsAnotacoes,
   DonsApagarTeste,
   DonsCompartilhar,
-  DonsGerarLink,
   DonsPessoaAcoes,
 } from "@/components/DonsPainel";
 import { DonsResultado } from "@/components/DonsResultado";
 import { getCurrentSession } from "@/lib/db";
 import { DONS, domDaPergunta, ESCALA, nomeDom, QTD_VIDA } from "@/lib/dons";
-import { getFichaDons, marcarRespostasVistas, type RespostaDons } from "@/lib/dons-db";
+import {
+  getFichaDons,
+  linkPublicoDoTeste,
+  marcarRespostasVistas,
+  type RespostaDons,
+} from "@/lib/dons-db";
 import { PERGUNTAS_DONS, PERGUNTAS_VIDA } from "@/lib/dons-perguntas";
 import { ehMaster } from "@/lib/permissoes";
 import { displayTelefone } from "@/lib/telefone";
@@ -109,7 +113,10 @@ export default async function FichaDonsPage({
   if (!ehMaster(session.profile?.papel, session.profile?.is_admin)) redirect("/admin");
 
   const { pessoaId } = await params;
-  const ficha = await getFichaDons(pessoaId);
+  const [ficha, publico] = await Promise.all([
+    getFichaDons(pessoaId),
+    linkPublicoDoTeste(),
+  ]);
   if (!ficha) notFound();
   const { pessoa, respostas, anotacoes, convites } = ficha;
 
@@ -313,11 +320,20 @@ export default async function FichaDonsPage({
                 ))}
               </ul>
             )}
-            <DonsGerarLink
-              pessoaId={pessoa.id}
-              nome={pessoa.nome}
-              telefone={pessoa.telefone}
-            />
+            {/* Mesmo link público do painel (issue #291): a mensagem já vai
+                com o nome e para o WhatsApp da pessoa. */}
+            <div className="rounded-2xl border border-mesa-200 bg-white p-4">
+              <p className="mb-3 text-xs text-mesa-500">
+                Mande o link do teste. Para cair aqui, no histórico dela, a pessoa
+                informa o mesmo WhatsApp
+                {pessoa.telefone ? ` (${displayTelefone(pessoa.telefone)})` : ""}.
+              </p>
+              <DonsCompartilhar
+                token={publico.token}
+                nome={pessoa.nome}
+                telefone={pessoa.telefone}
+              />
+            </div>
           </section>
         </aside>
       </div>

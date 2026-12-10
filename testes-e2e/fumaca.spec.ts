@@ -630,6 +630,9 @@ test.describe("teste de dons", () => {
     await expect(
       page.getByRole("heading", { name: "Dons ministeriais" }),
     ).toBeVisible();
+    // Um link público só, pronto para mandar (issue #291).
+    await expect(page.getByRole("heading", { name: "Link do teste" })).toBeVisible();
+    await expect(page.getByText(/\/dons\/demo-aberto/).first()).toBeVisible();
     await page.getByRole("link", { name: /Maria Exemplo/ }).click();
     await expect(page.getByRole("heading", { name: "Maria Exemplo" })).toBeVisible();
     await expect(
