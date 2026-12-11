@@ -645,6 +645,13 @@ test.describe("teste de dons", () => {
 
     // Enviar ao pastor da pessoa (issue #298): o link leva o quadro do
     // líder, que o endereço da própria pessoa não mostra.
+    // Baixar em PDF direto da ficha (issue #300), nas duas versões.
+    await expect(
+      page.getByRole("link", { name: "Baixar PDF da pessoa" }).first(),
+    ).toHaveAttribute("href", /\/dons\/resultado\/[\w-]+\?pdf=1$/);
+    await expect(
+      page.getByRole("link", { name: "Baixar PDF do pastor" }).first(),
+    ).toHaveAttribute("href", /\/dons\/resultado\/[\w-]+\?p=[\w-]{22}&pdf=1$/);
     await page.getByRole("button", { name: "Enviar para o pastor" }).first().click();
     const verPastor = page.getByRole("link", { name: "Ver como o pastor vê" }).first();
     await expect(verPastor).toBeVisible();
@@ -679,7 +686,7 @@ test.describe("teste de dons", () => {
       page.getByRole("heading", { name: "Seus próximos 90 dias" }),
     ).toBeVisible();
     // Só salvar e guardar; nada de mandar para o WhatsApp (issue #296).
-    await expect(page.getByRole("button", { name: "Salvar em PDF" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Baixar em PDF" })).toBeVisible();
     await expect(page.getByRole("button", { name: /WhatsApp/ })).toHaveCount(0);
     // O quadro do líder nunca aparece para a pessoa.
     await expect(page.getByText("Só para você, líder")).toHaveCount(0);

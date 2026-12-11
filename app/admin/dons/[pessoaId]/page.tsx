@@ -310,6 +310,7 @@ export default async function FichaDonsPage({
                           chave={r.chave_resultado}
                           nome={r.nome_informado}
                           telefone={pessoa.telefone}
+                          assinatura={assinaturaDoPastor(r.chave_resultado)}
                         />
                       </div>
                       {assinaturaDoPastor(r.chave_resultado) && (

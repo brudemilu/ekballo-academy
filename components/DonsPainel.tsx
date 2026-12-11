@@ -405,10 +405,13 @@ export function DonsEnviarRelatorio({
   chave,
   nome,
   telefone,
+  assinatura = null,
 }: {
   chave: string;
   nome: string;
   telefone: string | null;
+  /** Assinatura do link do pastor: com ela, aparece o PDF do pastor. */
+  assinatura?: string | null;
 }) {
   const origem = useOrigem();
   const url = `${origem}/dons/resultado/${chave}`;
@@ -432,6 +435,24 @@ export function DonsEnviarRelatorio({
       >
         Abrir como a pessoa vê
       </a>
+      <a
+        href={`/dons/resultado/${chave}?pdf=1`}
+        target="_blank"
+        rel="noreferrer"
+        className="rounded-full border border-mesa-300 bg-white px-3 py-1 text-xs font-medium text-mesa-800 hover:border-laranja-400"
+      >
+        Baixar PDF da pessoa
+      </a>
+      {assinatura && (
+        <a
+          href={`/dons/resultado/${chave}?p=${assinatura}&pdf=1`}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-full border border-mesa-300 bg-white px-3 py-1 text-xs font-medium text-mesa-800 hover:border-laranja-400"
+        >
+          Baixar PDF do pastor
+        </a>
+      )}
     </div>
   );
 }

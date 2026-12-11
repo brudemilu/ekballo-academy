@@ -26,10 +26,10 @@ export default async function RelatorioDonsPage({
   searchParams,
 }: {
   params: Promise<{ chave: string }>;
-  searchParams: Promise<{ p?: string }>;
+  searchParams: Promise<{ p?: string; pdf?: string }>;
 }) {
   const { chave } = await params;
-  const { p } = await searchParams;
+  const { p, pdf } = await searchParams;
   const rel = await getRelatorioPorChave(chave);
   if (!rel) notFound();
   const doPastor = ehLinkDoPastor(chave, p);
@@ -65,7 +65,7 @@ export default async function RelatorioDonsPage({
             ajudar a acompanhar. Este endereço é só seu: não repasse à pessoa.
           </p>
         )}
-        <DonsRelatorioAcoes />
+        <DonsRelatorioAcoes baixarAoAbrir={pdf === "1"} />
         <p className="nao-imprimir mt-3 text-sm text-mesa-600">
           Guarde este endereço: é por ele que você volta a este relatório.
         </p>
