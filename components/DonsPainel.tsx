@@ -2,7 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { formatTelefoneBR } from "@/lib/telefone";
+import { mensagemParaPastor } from "@/lib/dons-pastor";
+import { formatTelefoneBR, normalizeTelefoneBR } from "@/lib/telefone";
 
 // Peças interativas do painel do Teste de Dons (/admin/dons, issue #289).
 // Tudo grava por /api/admin/dons, que confere se é o master.
@@ -431,6 +432,158 @@ export function DonsEnviarRelatorio({
       >
         Abrir como a pessoa vê
       </a>
+    </div>
+  );
+}
+
+type PastorGuardado = { nome: string; telefone: string };
+const CHAVE_PASTORES = "dons-pastores";
+
+function lerPastores(): PastorGuardado[] {
+  try {
+    const v = JSON.parse(localStorage.getItem(CHAVE_PASTORES) || "[]");
+    return Array.isArray(v) ? v.slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Manda o relatório ao pastor da pessoa (issue #298). Abre o WhatsApp
+ * do master com a mensagem pronta e o link da versão do pastor (com o
+ * quadro de acompanhamento). Os pastores usados ficam guardados só neste
+ * navegador, para o próximo envio ser um toque.
+ */
+export function DonsEnviarPastor({
+  chave,
+  assinatura,
+  nome,
+}: {
+  chave: string;
+  assinatura: string;
+  nome: string;
+}) {
+  const origem = useOrigem();
+  const [aberto, setAberto] = useState(false);
+  const [pastor, setPastor] = useState("");
+  const [telefone, setTelefone] = useState("");
+  const [guardados, setGuardados] = useState<PastorGuardado[]>([]);
+  const [erro, setErro] = useState("");
+
+  useEffect(() => {
+    if (aberto) setGuardados(lerPastores());
+  }, [aberto]);
+
+  function enviar() {
+    const numero = normalizeTelefoneBR(telefone);
+    if (!numero) {
+      setErro("Confira o WhatsApp do pastor, com DDD.");
+      return;
+    }
+    setErro("");
+    const url = `${origem}/dons/resultado/${chave}?p=${assinatura}`;
+    const texto = mensagemParaPastor({ pastor, pessoa: nome, url });
+    const lista = [
+      { nome: pastor.trim(), telefone: numero },
+      ...lerPastores().filter((x) => x.telefone !== numero),
+    ].slice(0, 8);
+    try {
+      localStorage.setItem(CHAVE_PASTORES, JSON.stringify(lista));
+    } catch {
+      // Sem armazenamento (aba anônima): só não lembra o pastor.
+    }
+    setGuardados(lista);
+    window.open(
+      `https://wa.me/${numero}?text=${encodeURIComponent(texto)}`,
+      "_blank",
+      "noreferrer",
+    );
+  }
+
+  if (!aberto) {
+    return (
+      <button
+        type="button"
+        onClick={() => setAberto(true)}
+        className="rounded-full border border-[#25D366] bg-white px-3 py-1 text-xs font-semibold text-[#128C4B] hover:bg-[#25D366]/10"
+      >
+        Enviar para o pastor
+      </button>
+    );
+  }
+
+  return (
+    <div className="w-full rounded-xl border border-mesa-200 bg-white p-4">
+      <p className="mb-3 text-sm font-semibold text-mesa-900">
+        Enviar o relatório de {nome} para o pastor
+      </p>
+      {guardados.length > 0 && (
+        <div className="mb-3 flex flex-wrap gap-2">
+          {guardados.map((g) => (
+            <button
+              key={g.telefone}
+              type="button"
+              onClick={() => {
+                setPastor(g.nome);
+                setTelefone(formatTelefoneBR(g.telefone));
+              }}
+              className="rounded-full border border-mesa-300 bg-bege-50 px-3 py-1 text-xs text-mesa-800 hover:border-laranja-400"
+            >
+              {g.nome || formatTelefoneBR(g.telefone)}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="text-xs text-mesa-700">
+          Nome do pastor
+          <input
+            value={pastor}
+            onChange={(e) => setPastor(e.target.value)}
+            placeholder="Ex.: Pr. Esdras"
+            className="mt-1 w-full rounded-lg border border-mesa-300 px-3 py-2 text-sm text-mesa-900"
+          />
+        </label>
+        <label className="text-xs text-mesa-700">
+          WhatsApp do pastor
+          <input
+            value={telefone}
+            onChange={(e) => setTelefone(formatTelefoneBR(e.target.value))}
+            inputMode="tel"
+            placeholder="(31) 99999-8888"
+            className="mt-1 w-full rounded-lg border border-mesa-300 px-3 py-2 text-sm text-mesa-900"
+          />
+        </label>
+      </div>
+      {erro && <p className="mt-2 text-xs text-red-700">{erro}</p>}
+      <p className="mt-3 text-xs text-mesa-600">
+        O pastor recebe o relatório completo com o quadro de acompanhamento, que a
+        pessoa não vê.
+      </p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={enviar}
+          className="rounded-full bg-[#25D366] px-4 py-1.5 text-xs font-semibold text-white hover:brightness-95"
+        >
+          Abrir no WhatsApp
+        </button>
+        <a
+          href={`/dons/resultado/${chave}?p=${assinatura}`}
+          target="_blank"
+          rel="noreferrer"
+          className="rounded-full border border-mesa-300 bg-white px-3 py-1.5 text-xs font-medium text-mesa-800 hover:border-laranja-400"
+        >
+          Ver como o pastor vê
+        </a>
+        <button
+          type="button"
+          onClick={() => setAberto(false)}
+          className="px-2 py-1.5 text-xs text-mesa-600 hover:text-mesa-900"
+        >
+          Fechar
+        </button>
+      </div>
     </div>
   );
 }

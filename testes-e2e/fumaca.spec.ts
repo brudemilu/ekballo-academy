@@ -643,6 +643,22 @@ test.describe("teste de dons", () => {
       page.getByRole("heading", { name: "Só para você, líder" }).first(),
     ).toBeVisible();
 
+    // Enviar ao pastor da pessoa (issue #298): o link leva o quadro do
+    // líder, que o endereço da própria pessoa não mostra.
+    await page.getByRole("button", { name: "Enviar para o pastor" }).first().click();
+    const verPastor = page.getByRole("link", { name: "Ver como o pastor vê" }).first();
+    await expect(verPastor).toBeVisible();
+    const href = await verPastor.getAttribute("href");
+    expect(href).toMatch(/^\/dons\/resultado\/[\w-]+\?p=[\w-]{22}$/);
+    await page.goto(href ?? "");
+    await expect(page.getByText(/Versão para o pastor ou líder/)).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Só para você, líder" }),
+    ).toBeVisible();
+    // Assinatura errada: volta a ser a versão da pessoa.
+    await page.goto(`${(href ?? "").split("?")[0]}?p=${"x".repeat(22)}`);
+    await expect(page.getByText("Só para você, líder")).toHaveCount(0);
+
     expect(erros, `erros de JS: ${erros.join(" | ")}`).toHaveLength(0);
   });
 

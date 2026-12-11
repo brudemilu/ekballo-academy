@@ -6,6 +6,7 @@ import {
   DonsAnotacoes,
   DonsApagarTeste,
   DonsCompartilhar,
+  DonsEnviarPastor,
   DonsEnviarRelatorio,
   DonsPessoaAcoes,
 } from "@/components/DonsPainel";
@@ -13,6 +14,7 @@ import { DonsRelatorio } from "@/components/DonsRelatorio";
 import { getCurrentSession } from "@/lib/db";
 import { DONS, domDaPergunta, ESCALA, nomeDom, QTD_VIDA } from "@/lib/dons";
 import {
+  assinaturaDoPastor,
   getFichaDons,
   linkPublicoDoTeste,
   marcarRespostasVistas,
@@ -310,6 +312,15 @@ export default async function FichaDonsPage({
                           telefone={pessoa.telefone}
                         />
                       </div>
+                      {assinaturaDoPastor(r.chave_resultado) && (
+                        <div className="mb-5 flex justify-end">
+                          <DonsEnviarPastor
+                            chave={r.chave_resultado}
+                            assinatura={assinaturaDoPastor(r.chave_resultado) ?? ""}
+                            nome={r.nome_informado}
+                          />
+                        </div>
+                      )}
                       <DonsRelatorio
                         resultado={r.resultado_exibido}
                         perfil={r.resultado_perfil ?? null}
