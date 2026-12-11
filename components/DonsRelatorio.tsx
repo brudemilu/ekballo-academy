@@ -351,7 +351,7 @@ export function DonsRelatorio({
       </Secao>
 
       {paraLider && (
-        <section className="nao-imprimir rounded-2xl border border-laranja-300 bg-laranja-50 p-5">
+        <section className="break-inside-avoid-page rounded-2xl border border-laranja-300 bg-laranja-50 p-5">
           <h2 className="mb-2 font-serif text-lg font-semibold text-mesa-900">
             Só para você, líder
           </h2>

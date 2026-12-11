@@ -26,6 +26,7 @@ import {
   VERSAO_TESTE,
   validarRespostas,
 } from "@/lib/dons";
+import { assinarPastor, assinaturaPastorValida } from "@/lib/dons-pastor-assinatura";
 import { pontuarPerfil, type ResultadoPerfil, validarPerfil } from "@/lib/dons-perfil";
 import { isMockMode } from "@/lib/mock-data";
 import { siteBase } from "@/lib/site-url";
@@ -776,6 +777,27 @@ export async function getRelatorioPorChave(
     resultado: r.resultado_exibido,
     perfil: r.resultado_perfil ?? null,
   };
+}
+
+/**
+ * Segredo do link do pastor (issue #298). Reusa a chave de serviço, que
+ * já existe no servidor e nunca sai dele; trocá-la invalida os links de
+ * pastor já enviados, e o master manda de novo.
+ */
+function segredoPastor(): string {
+  if (isMockMode()) return "segredo-de-demonstracao";
+  return process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+}
+
+/** O `?p=` do link do pastor para um relatório. Só no servidor. */
+export function assinaturaDoPastor(chave: string): string | null {
+  const segredo = segredoPastor();
+  return segredo ? assinarPastor(chave, segredo) : null;
+}
+
+/** O link aberto é o que o master mandou a um pastor? */
+export function ehLinkDoPastor(chave: string, p: string | undefined): boolean {
+  return assinaturaPastorValida(chave, p, segredoPastor());
 }
 
 async function pessoasComTelefone(telefone: string): Promise<PessoaDons[]> {
