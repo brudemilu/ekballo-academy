@@ -105,6 +105,10 @@ export async function GET(req: NextRequest) {
       const publicado: Publicado = isReel
         ? await (async () => {
             if (!post.video_url) throw new Error("sem vídeo");
+            // Vídeo marcado como story: sai só no Story, nunca no feed.
+            if (ehStory(slides)) {
+              return publicarStory({ ...cred, videoUrl: post.video_url });
+            }
             return publicarReel({
               ...cred,
               videoUrl: post.video_url,

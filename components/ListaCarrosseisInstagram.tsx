@@ -19,6 +19,13 @@ type Item = {
   tiktok?: unknown;
 };
 
+/** Vídeo que sai só no Story (não vai para o feed nem para o TikTok). */
+function ehStoryDeVideo(it: Item): boolean {
+  // Mesma regra de `ehStory` (lib/instagram-imagens), que é código de servidor.
+  const slides = (it.slides ?? []) as { formato?: string }[];
+  return it.tipo === "reel" && slides.length === 1 && slides[0]?.formato === "story";
+}
+
 function badge(it: Item) {
   if (it.status === "agendado") {
     const quando = it.agendado_para
@@ -181,7 +188,7 @@ export function ListaCarrosseisInstagram({ itens }: { itens: Item[] }) {
                   </span>
                   {it.tipo === "reel" && (
                     <span className="inline-block rounded-full border border-purple-200 bg-purple-50 px-2.5 py-0.5 text-xs font-semibold text-purple-700">
-                      🎬 Reel
+                      {ehStoryDeVideo(it) ? "⏱️ Story" : "🎬 Reel"}
                     </span>
                   )}
                 </div>
@@ -295,7 +302,7 @@ export function ListaCarrosseisInstagram({ itens }: { itens: Item[] }) {
               </div>
             )}
             {/* TikTok: autorização por vídeo para a publicação direta (issue #275) */}
-            {it.tipo === "reel" && it.status !== "publicado" && (
+            {it.tipo === "reel" && !ehStoryDeVideo(it) && it.status !== "publicado" && (
               <TikTokAutorizacao
                 postId={it.id}
                 legenda={it.legenda}

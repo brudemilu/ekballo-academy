@@ -220,24 +220,50 @@ export async function publicarReel(params: {
   return aviso ? { id, aviso } : { id };
 }
 
-/** Publica um Story de imagem (some em 24h). image_url tem que ser 9:16 público. */
+/**
+ * O que o Instagram recebe para criar o Story. Vídeo e imagem usam campos
+ * diferentes, e o Story não leva legenda, colaborador nem link pela API.
+ */
+export function corpoDoStory(midia: {
+  imageUrl?: string;
+  videoUrl?: string;
+}): Record<string, string> {
+  if (midia.videoUrl) return { media_type: "STORIES", video_url: midia.videoUrl };
+  if (midia.imageUrl) return { media_type: "STORIES", image_url: midia.imageUrl };
+  throw new Error("Nenhuma mídia pra publicar no story.");
+}
+
+/**
+ * Publica um Story (some em 24h). A mídia tem que ser pública e 9:16; o vídeo,
+ * MP4 de até 60 s. Vídeo demora a processar, então espera o mesmo que um Reel.
+ */
 export async function publicarStory(params: {
   igUserId: string;
   token: string;
-  imageUrl: string;
+  imageUrl?: string;
+  videoUrl?: string;
+  /** Tempo máximo esperando o vídeo ficar pronto. Padrão: o do agendador. */
+  esperaSeg?: number;
 }): Promise<{ id: string }> {
   if (!params.igUserId || !params.token) throw new Error("Instagram não configurado.");
   const p: PublicarParams = {
     igUserId: params.igUserId,
     token: params.token,
-    imageUrls: [params.imageUrl],
+    imageUrls: [],
     legenda: "",
   };
-  const creationId = await criarContainer(p, {
-    image_url: params.imageUrl,
-    media_type: "STORIES",
-  });
-  await esperarPronto(p, creationId);
+  const creationId = await criarContainer(p, corpoDoStory(params));
+  if (params.videoUrl) {
+    const intervalo = 5000;
+    await esperarPronto(
+      p,
+      creationId,
+      tentativasParaEspera(params.esperaSeg ?? ESPERA_REEL_SEG, intervalo),
+      intervalo,
+    );
+  } else {
+    await esperarPronto(p, creationId);
+  }
   const id = await publicar(p, creationId);
   return { id };
 }
