@@ -122,13 +122,16 @@ export async function POST(req: NextRequest) {
 
   try {
     const publicado: Publicado = isReel
-      ? await publicarReel({
-          ...cred,
-          videoUrl,
-          legenda,
-          esperaSeg: ESPERA_REEL_TELA_SEG,
-          colaboradores,
-        })
+      ? ehStory(slides)
+        ? // Vídeo marcado como story: sai só no Story, nunca no feed.
+          await publicarStory({ ...cred, videoUrl, esperaSeg: ESPERA_REEL_TELA_SEG })
+        : await publicarReel({
+            ...cred,
+            videoUrl,
+            legenda,
+            esperaSeg: ESPERA_REEL_TELA_SEG,
+            colaboradores,
+          })
       : ehStory(slides)
         ? // Story: uma imagem 9:16, sem legenda, que some em 24 h.
           await publicarStory({

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  corpoDoStory,
   ESPERA_REEL_SEG,
   RESERVA_PUBLICACAO_MIN,
   reservaAte,
@@ -35,5 +36,25 @@ describe("reserva do post em publicação", () => {
 
   it("dura mais que a espera do Reel, senão outra rodada pegaria o mesmo post", () => {
     expect(RESERVA_PUBLICACAO_MIN * 60).toBeGreaterThan(ESPERA_REEL_SEG + 300);
+  });
+});
+
+describe("corpo do Story", () => {
+  it("vídeo vai como vídeo de Story, e não como Reel", () => {
+    expect(corpoDoStory({ videoUrl: "https://x/v.mp4" })).toEqual({
+      media_type: "STORIES",
+      video_url: "https://x/v.mp4",
+    });
+  });
+
+  it("imagem segue como antes", () => {
+    expect(corpoDoStory({ imageUrl: "https://x/i.jpg" })).toEqual({
+      media_type: "STORIES",
+      image_url: "https://x/i.jpg",
+    });
+  });
+
+  it("sem mídia, falha antes de chamar o Instagram", () => {
+    expect(() => corpoDoStory({})).toThrow();
   });
 });
