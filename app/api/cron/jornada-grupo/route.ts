@@ -145,18 +145,18 @@ export async function GET(req: NextRequest) {
   const db = admin();
   const { data: linha, error } = await db
     .from("jornada_dias")
-    .select("data, dia, leitura, referencia, verso, verso_ref, youtube_id")
+    .select("data, dia, referencia, verso, verso_ref, youtube_id")
     .eq("data", data)
     .maybeSingle();
   if (error) {
     return NextResponse.json({ ok: false, erro: error.message }, { status: 500 });
   }
-  // Fora do calendário (antes de 01/01 ou depois de 29/06): nada a fazer.
+  // Fora do calendário (antes de 01/01 ou depois de 16/06): nada a fazer.
   if (!linha) return NextResponse.json({ ok: true, data, status: "fora da jornada" });
   const d = linha as DiaJornada;
 
   if (vespera) {
-    const falta = d.leitura !== null && !d.youtube_id;
+    const falta = !d.youtube_id;
     if (falta) {
       await avisarBruno(
         db,
@@ -168,7 +168,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, data, status: falta ? "falta" : "pronto" });
   }
 
-  const pronto = d.leitura === null || !!d.youtube_id;
+  const pronto = !!d.youtube_id;
   if (sp.get("dry") === "1") {
     return NextResponse.json({
       ok: true,

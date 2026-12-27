@@ -12,19 +12,16 @@
 
 const TZ = "America/Sao_Paulo";
 
-const PLAYLIST_JORNADA = "https://www.youtube.com/playlist?list=PLTIGzli2aYEY";
-
 /** Minutos depois das 5h em que o atraso vira aviso para o Bruno. */
 const TOLERANCIA_MIN = 20;
 const INICIO_MIN = 5 * 60;
 
 export type DiaJornada = {
   data: string; // YYYY-MM-DD
-  dia: number; // 1 a 180, contando os domingos de pausa
-  leitura: number | null; // 1 a 167; null = domingo de pausa
-  referencia: string | null;
-  verso: string | null;
-  verso_ref: string | null;
+  dia: number; // 1 a 167, sem dia de pausa (decisão do Bruno)
+  referencia: string;
+  verso: string;
+  verso_ref: string;
   youtube_id: string | null;
 };
 
@@ -54,20 +51,12 @@ export function linkDoVideo(youtubeId: string): string {
 }
 
 export function montarMensagem(d: DiaJornada): string {
-  if (d.leitura === null) {
-    return [
-      `*Jornada 180° · Dia ${d.dia}*\n${dataPorExtenso(d.data)}`,
-      "☕ *Domingo de pausa*",
-      "Hoje não tem leitura nova. Aproveite para colocar em dia o que ficou para trás.",
-      `🎧 Todas as leituras estão aqui:\n${PLAYLIST_JORNADA}`,
-    ].join("\n\n");
-  }
   if (!d.youtube_id) throw new Error("leitura sem vídeo não vira mensagem");
   // O itálico do WhatsApp quebra se houver "_" dentro; o texto bíblico não tem.
   return [
     `*Jornada 180° · Dia ${d.dia}*\n${dataPorExtenso(d.data)}`,
     `📖 *Leitura de hoje:* ${d.referencia}`,
-    `_“${aspasInternas(d.verso ?? "")}”_\n${d.verso_ref}`,
+    `_“${aspasInternas(d.verso)}”_\n${d.verso_ref}`,
     `🎧 Ouça aqui:\n${linkDoVideo(d.youtube_id)}`,
     "Mande para alguém que também quer ler a Bíblia este ano.",
   ].join("\n\n");
@@ -93,7 +82,7 @@ export function decidir(
   if (minutosDoDia < INICIO_MIN) {
     return { acao: "esperar", motivo: "ainda não são 5h" };
   }
-  if (d.leitura === null || (d.youtube_id && videoNoAr)) return { acao: "enviar" };
+  if (d.youtube_id && videoNoAr) return { acao: "enviar" };
   const motivo = d.youtube_id
     ? "o vídeo ainda não abriu no YouTube"
     : "o vídeo do dia não foi cadastrado";
