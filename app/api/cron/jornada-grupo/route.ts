@@ -73,22 +73,25 @@ async function videoNoAr(id: string): Promise<boolean> {
   }
 }
 
-async function enviarTexto(destinatario: string, mensagem: string): Promise<Envio> {
+async function chamarEnvio(
+  funcao: "enviar-whatsapp-midia" | "enviar-whatsapp-evolution",
+  corpo: Record<string, string>,
+): Promise<Envio> {
   const base = supabaseFunctionsBase();
   const secret = process.env.INTERNAL_SECRET;
   if (!base || !secret) {
     return { ok: false, erro: "envio não configurado", incerto: false };
   }
   try {
-    const res = await fetch(`${base}/enviar-whatsapp-evolution`, {
+    const res = await fetch(`${base}/${funcao}`, {
       method: "POST",
       headers: { "Content-Type": "application/json", "x-internal-secret": secret },
-      body: JSON.stringify({ destinatario, mensagem }),
-      signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify(corpo),
+      signal: AbortSignal.timeout(25_000),
     });
     if (res.ok) return { ok: true };
-    const corpo = await res.text().catch(() => "");
-    return { ok: false, erro: `${res.status} ${corpo}`.trim(), incerto: false };
+    const texto = await res.text().catch(() => "");
+    return { ok: false, erro: `${res.status} ${texto}`.trim(), incerto: false };
   } catch (e) {
     // Sem resposta não quer dizer que não saiu: pode ter chegado ao grupo.
     return {
@@ -97,6 +100,41 @@ async function enviarTexto(destinatario: string, mensagem: string): Promise<Envi
       incerto: true,
     };
   }
+}
+
+/** A capa do vídeo em alta; o YouTube nem sempre gera essa versão. */
+async function urlDaCapa(id: string): Promise<string> {
+  const alta = `https://i.ytimg.com/vi/${id}/maxresdefault.jpg`;
+  try {
+    const res = await fetch(alta, {
+      method: "HEAD",
+      signal: AbortSignal.timeout(5_000),
+      cache: "no-store",
+    });
+    if (res.ok) return alta;
+  } catch {
+    // Cai na versão menor, que existe para todo vídeo.
+  }
+  return `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
+}
+
+/**
+ * A capa vai como IMAGEM, com o texto na legenda. Só o link não basta: o
+ * YouTube responde ao servidor com uma página genérica, e a prévia chegava
+ * ao WhatsApp sem capa (conferido em 26/12/2026). Se o gateway recusar a
+ * imagem, a leitura sai assim mesmo, em texto.
+ */
+async function enviarLeitura(destinatario: string, d: DiaJornada): Promise<Envio> {
+  const mensagem = montarMensagem(d);
+  const comCapa = await chamarEnvio("enviar-whatsapp-midia", {
+    destinatario,
+    tipo: "image",
+    url: await urlDaCapa(d.youtube_id!),
+    legenda: mensagem,
+  });
+  if (comCapa.ok || comCapa.incerto) return comCapa;
+  console.error("[jornada-grupo] capa recusada, vai em texto", comCapa.erro);
+  return chamarEnvio("enviar-whatsapp-evolution", { destinatario, mensagem });
 }
 
 /** Reserva (data, destino). False = já tinha sido reservado antes. */
@@ -185,7 +223,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       data,
       teste: true,
-      ...(await enviarTexto(para, montarMensagem(d))),
+      ...(await enviarLeitura(para, d)),
     });
   }
 
@@ -231,7 +269,7 @@ export async function GET(req: NextRequest) {
   if (!(await reservar(db, data, grupo))) {
     return NextResponse.json({ ok: true, data, status: "já enviado" });
   }
-  const envio = await enviarTexto(grupo, montarMensagem(d));
+  const envio = await enviarLeitura(grupo, d);
   if (!envio.ok) {
     console.error("[jornada-grupo] envio falhou", envio.erro);
     // Recusa clara: solta a reserva e a próxima chamada tenta de novo. Sem

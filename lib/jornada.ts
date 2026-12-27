@@ -70,7 +70,7 @@ function aspasInternas(t: string): string {
 /**
  * O cron bate de 5 em 5 minutos, das 5h às 6h55. O YouTube às vezes
  * libera o vídeo agendado com um ou dois minutos de atraso: link
- * mandado antes disso chega ao grupo sem capa e abre em erro. Por isso
+ * mandado antes disso abre em erro. Por isso
  * a mensagem espera o vídeo estar no ar e, passada a tolerância, o
  * Bruno é avisado — o grupo nunca recebe link quebrado.
  */
