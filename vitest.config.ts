@@ -63,6 +63,7 @@ export default defineConfig({
         "lib/dons-relatorio.ts",
         "lib/dons-pastor.ts",
         "lib/dons-pastor-assinatura.ts",
+        "lib/jornada.ts",
       ],
       thresholds: {
         // Piso, não meta. Serve para acusar remoção de teste, não
