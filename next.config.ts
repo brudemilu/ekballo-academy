@@ -38,6 +38,35 @@ const nextConfig: NextConfig = {
       "./node_modules/ws/**",
     ],
   },
+  // Endereços da Jornada 180° (issue #306). Os códigos QR da cartilha IMPRESSA
+  // apontam para cá, e papel não se atualiza: se a playlist ou o convite do
+  // grupo mudarem, troca-se só o destino aqui. Por isso também são temporários
+  // (307) — com 308 o celular guardaria o destino antigo para sempre.
+  // Nunca apagar `ouvir` nem `grupo`: há cartilhas na mão das pessoas.
+  async redirects() {
+    return [
+      {
+        source: "/jornada/ouvir",
+        destination: "https://www.youtube.com/playlist?list=PLTIGzli2aYEY",
+        permanent: false,
+      },
+      {
+        source: "/jornada/grupo",
+        destination: "https://chat.whatsapp.com/B6DDyHvRQ7gKJNmkTmWbKk",
+        permanent: false,
+      },
+      {
+        source: "/jornada/cartilha",
+        destination: "/jornada-180/jornada-180-cartilha-para-dobrar.pdf",
+        permanent: false,
+      },
+      {
+        source: "/jornada/folha",
+        destination: "/jornada-180/jornada-180-folha-unica.pdf",
+        permanent: false,
+      },
+    ];
+  },
   // Capas dos livros: o padrão do Next para arquivos de public/ é
   // `max-age=0`, conservador porque ele não sabe o que muda e o que não muda.
   // Para as capas isso sai caro: com a Cloudflare na frente, `max-age=0` faz o
