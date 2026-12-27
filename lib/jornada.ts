@@ -12,10 +12,10 @@
 
 const TZ = "America/Sao_Paulo";
 
-export const PLAYLIST_JORNADA = "https://www.youtube.com/playlist?list=PLTIGzli2aYEY";
+const PLAYLIST_JORNADA = "https://www.youtube.com/playlist?list=PLTIGzli2aYEY";
 
 /** Minutos depois das 5h em que o atraso vira aviso para o Bruno. */
-export const TOLERANCIA_MIN = 20;
+const TOLERANCIA_MIN = 20;
 const INICIO_MIN = 5 * 60;
 
 export type DiaJornada = {
@@ -28,7 +28,7 @@ export type DiaJornada = {
   youtube_id: string | null;
 };
 
-export type Passo =
+type Passo =
   | { acao: "enviar" }
   | { acao: "esperar"; motivo: string }
   | { acao: "avisar"; motivo: string };
